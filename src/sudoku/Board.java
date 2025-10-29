@@ -27,28 +27,7 @@ public class Board {
       this.board = new short[Board.size * Board.size];
    }
 
-   public void printCellOpts(int row, int col) {
-      StringBuilder sb = new StringBuilder();
-      short cell = this.board[Board.size * row + col];
-
-      sb.append("Cell(").append(row).append(",").append(col).append("): ");
-      if ((cell & Board.MASK) != 0)
-         sb.append("None ");
-      else {
-         if ((cell & Board.ONE) != 0) sb.append("1 ");
-         if ((cell & Board.TWO) != 0) sb.append("2 ");
-         if ((cell & Board.THREE) != 0) sb.append("3 ");
-         if ((cell & Board.FOUR) != 0) sb.append("4 ");
-         if ((cell & Board.FIVE) != 0) sb.append("5 ");
-         if ((cell & Board.SIX) != 0) sb.append("6 ");
-         if ((cell & Board.SEVEN) != 0) sb.append("7 ");
-         if ((cell & Board.EIGHT) != 0) sb.append("8 ");
-         if ((cell & Board.NINE) != 0) sb.append("9 ");
-      }
-      sb.delete(sb.length() - 1, sb.length());
-      System.out.println(sb.toString());
-   }
-
+   /* Converts option to value. I.e. 1 -> ONE, 2 -> TWO, ... */
    private static short valueToOption(short value) {
       return switch (value) {
          case 1 -> ONE;
@@ -64,6 +43,7 @@ public class Board {
       };
    }
 
+   /* Gets value of option. I.e. ONE -> 1, TWO -> 2, ... */
    private static short optionToValue(short option) {
       return switch (option) {
          case ONE -> 1;
@@ -80,12 +60,15 @@ public class Board {
       };
    }
 
+   /* Set board[size * row + col] = valueOf(option), and remove option from all cells in
+    * row/col/greater cell */
    private void setBoardToOption(int row, int col, short option) {
       this.board[Board.size * row + col] = optionToValue(option);
       removeOptionFromRow(row, option);
       removeOptionFromCol(col, option);
       removeOptionFromCell(row, col, option);
    }
+
    /* * Takes a row and column of a cell and returns all masks that don't have
     * corresponding values in that row */
    private short notInRow(int row, int col) {
@@ -140,7 +123,8 @@ public class Board {
       return options;
    }
 
-   private int countHasNeedsRow(int row, short needs) {
+   /* * Returns the number of cells that are able to have 'needs' in them in this row */
+   private int countContainsOptionsInRow(int row, short needs) {
       short cell;
       int countNeeds = 0;
       for (int i = 0; i < Board.size; i++) {
@@ -152,7 +136,8 @@ public class Board {
       return countNeeds;
    }
 
-   private int countHasNeedsCol(int col, short needs) {
+   /* * Returns the number of cells that are able to have 'needs' in them in this col */
+   private int countContainsOptionsInCol(int col, short needs) {
       short cell;
       int countNeeds = 0;
       for (int i = 0; i < Board.size; i++) {
@@ -164,7 +149,9 @@ public class Board {
       return countNeeds;
    }
 
-   private int countHasNeedsCell(int row, int col, short needs) {
+   /* * Returns the number of cells that are able to have 'needs' in them in this cell
+    */
+   private int countContainsOptionsInCell(int row, int col, short needs) {
       short cell;
       int countNeeds = 0;
 
@@ -183,14 +170,17 @@ public class Board {
       return countNeeds;
    }
 
+   /* Remove an option from every cell in this row */
    private void removeOptionFromRow(int row, short option) {
       for (int i = 0; i < Board.size; i++) this.board[Board.size * row + i] &= ~option;
    }
 
+   /* Remove an option from every cell in this col */
    private void removeOptionFromCol(int col, short option) {
       for (int i = 0; i < Board.size; i++) this.board[Board.size * i + col] &= ~option;
    }
 
+   /* Remove an option from every cell in this greater cell */
    private void removeOptionFromCell(int row, int col, short option) {
       int greaterCellRow = row / 3;
       int greaterCellCol = col / 3;
@@ -200,6 +190,93 @@ public class Board {
                 + j] &= ~option;
    }
 
+   private boolean solveCellOptionsBlockCol(int row, int col) {
+      int greaterCellRow = row / 3;
+      int greaterCellCol = col / 3;
+
+      short summedCols[] = {0, 0, 0};
+      for (int i = 0; i < 3; i++)
+         for (int j = 0; j < 3; j++)
+            summedCols[j] |= this.board[Board.size * (greaterCellRow * 3 + i)
+                + greaterCellCol * 3 + j];
+
+      // 0    | 1   | 2
+      // 1234 | 245 | 457
+      // 0 ^ 1 | 0 ^ 2
+      // 135   | 12357
+      // (0^1) & (0^2)
+      // 137
+      // 0 & (0^1) & (0^2)
+      // 13
+      int pointingPairs = (~Board.MASK)
+          & summedCols[col % 3] // This is to make sure we get only
+                                // results for the col we're interested in
+          & (summedCols[col % 3] ^ summedCols[(col + 1) % 3])
+          & (summedCols[col % 3] ^ summedCols[(col + 2) % 3]);
+
+      if (pointingPairs != 0) {
+         int didAnything = 0;
+         for (int i = 0; i < Board.size; i++) {
+            // Check that we are not removing things from our cell
+            if (i / 3 != greaterCellRow) {
+               didAnything |= this.board[Board.size * i + col];
+               this.board[Board.size * i + col] &= ~pointingPairs;
+            }
+         }
+         return (didAnything & pointingPairs) > 0;
+      } else
+         return false;
+   }
+
+   private boolean solveCellOptionsBlockRow(int row, int col) {
+      int greaterCellRow = row / 3;
+      int greaterCellCol = col / 3;
+
+      short summedRows[] = {0, 0, 0};
+      for (int i = 0; i < 3; i++)
+         for (int j = 0; j < 3; j++)
+            summedRows[i] |= this.board[Board.size * (greaterCellRow * 3 + i)
+                + greaterCellCol * 3 + j];
+
+      // 0    | 1   | 2
+      // 1234 | 245 | 457
+      // 0 ^ 1 | 0 ^ 2
+      // 135   | 12357
+      // (0^1) & (0^2)
+      // 137
+      // 0 & (0^1) & (0^2)
+      // 13
+      int pointingPairs = (~Board.MASK)
+          & summedRows[row % 3] // This is to make sure we get only
+                                // results for the row we're interested in
+          & (summedRows[row % 3] ^ summedRows[(row + 1) % 3])
+          & (summedRows[row % 3] ^ summedRows[(row + 2) % 3]);
+
+      if (pointingPairs != 0) {
+         int didAnything = 0;
+         for (int i = 0; i < Board.size; i++) {
+            // Check that we are not removing things from our cell
+            if (i / 3 != greaterCellCol) {
+               didAnything |= this.board[Board.size * row + i];
+               this.board[Board.size * row + i] &= ~pointingPairs;
+            }
+         }
+         return (didAnything & pointingPairs) > 0;
+      } else
+         return false;
+   }
+
+   private boolean solveCellOptionsBlock(int row, int col) {
+      short cell = this.board[Board.size * row + col];
+      if ((cell & Board.MASK) != 0) return false;
+
+      boolean rowResult = solveCellOptionsBlockRow(row, col);
+      boolean colResult = solveCellOptionsBlockCol(row, col);
+      return rowResult || colResult;
+   }
+
+   /* Solve and return true if board[size * row + col] is the only available cell for a
+    * specific option in their row/col/greater cell. Else return false */
    private boolean solveOnlyOptions(int row, int col) {
       short option;
       short cell = this.board[Board.size * row + col];
@@ -208,72 +285,81 @@ public class Board {
 
       if ((cell & Board.ONE) != 0) {
          option = Board.ONE;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.TWO) != 0) {
          option = Board.TWO;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.THREE) != 0) {
          option = Board.THREE;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.FOUR) != 0) {
          option = Board.FOUR;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.FIVE) != 0) {
          option = Board.FIVE;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.SIX) != 0) {
          option = Board.SIX;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.SEVEN) != 0) {
          option = Board.SEVEN;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.EIGHT) != 0) {
          option = Board.EIGHT;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
       }
       if ((cell & Board.NINE) != 0) {
          option = Board.NINE;
-         if (countHasNeedsRow(row, option) == 1 || countHasNeedsCol(col, option) == 1
-             || countHasNeedsCell(row, col, option) == 1) {
+         if (countContainsOptionsInRow(row, option) == 1
+             || countContainsOptionsInCol(col, option) == 1
+             || countContainsOptionsInCell(row, col, option) == 1) {
             setBoardToOption(row, col, option);
             return true;
          }
@@ -281,6 +367,9 @@ public class Board {
       return false;
    }
 
+   /* If a board[size * row + col] has only one option, set that cell to that option,
+    * remove that option from all other cells in it's row/col/greate cell, and return
+    * true. Else return false */
    private boolean resolve(int row, int col) {
       short cell = this.board[Board.size * row + col];
 
@@ -291,6 +380,7 @@ public class Board {
       return true;
    }
 
+   /* Initialise all options on the board */
    public void init() {
       for (int i = 0; i < Board.size; i++) {
          for (int j = 0; j < Board.size; j++) {
@@ -301,22 +391,36 @@ public class Board {
       }
    }
 
-   public int solve() {
+   public Result solve() {
       init();
 
-      int loops = 0;
+      Result result = new Result();
       boolean didSomething = false;
       do {
          didSomething = false;
-         loops += 1;
-         for (int i = 0; i < Board.size; i++) {
-            for (int j = 0; j < Board.size; j++) {
+
+         result.resolve += 1;
+         for (int i = 0; i < Board.size; i++)
+            for (int j = 0; j < Board.size; j++)
                didSomething = resolve(i, j) || didSomething;
+         if (didSomething) continue;
+
+         result.onlyOptions += 1;
+         for (int i = 0; i < Board.size; i++)
+            for (int j = 0; j < Board.size; j++)
                didSomething = solveOnlyOptions(i, j) || didSomething;
-            }
-         }
+         if (didSomething) continue;
+
+         result.cellOptsBlock += 1;
+         for (int i = 0; i < Board.size; i++)
+            for (int j = 0; j < Board.size; j++)
+               didSomething = solveCellOptionsBlock(i, j) || didSomething;
+
       } while (didSomething);
-      return isSolved() ? loops : -1;
+
+      result.succeeded = isSolved();
+
+      return result;
    }
 
    public boolean isSolved() {
@@ -366,6 +470,28 @@ public class Board {
       return true;
    }
 
+   public void printCellOpts(int row, int col) {
+      StringBuilder sb = new StringBuilder();
+      short cell = this.board[Board.size * row + col];
+
+      sb.append("Cell(").append(row).append(",").append(col).append("): ");
+      if ((cell & Board.MASK) != 0)
+         sb.append("None ");
+      else {
+         if ((cell & Board.ONE) != 0) sb.append("1 ");
+         if ((cell & Board.TWO) != 0) sb.append("2 ");
+         if ((cell & Board.THREE) != 0) sb.append("3 ");
+         if ((cell & Board.FOUR) != 0) sb.append("4 ");
+         if ((cell & Board.FIVE) != 0) sb.append("5 ");
+         if ((cell & Board.SIX) != 0) sb.append("6 ");
+         if ((cell & Board.SEVEN) != 0) sb.append("7 ");
+         if ((cell & Board.EIGHT) != 0) sb.append("8 ");
+         if ((cell & Board.NINE) != 0) sb.append("9 ");
+      }
+      sb.delete(sb.length() - 1, sb.length());
+      System.out.println(sb.toString());
+   }
+
    private void addZeroes(StringBuilder sb, int count, String sep, boolean compress) {
       if (count >= 3 && compress)
          sb.append(sep).append("U").append(count).append("X");
@@ -404,27 +530,23 @@ public class Board {
       return toSudokuString("", true);
    }
 
-   public static void fromSudokuString(Board b, String str) {
-      StringBuilder sb = new StringBuilder();
+   public static void fromSudokuString(Board b, String str, char ignore) {
+      int boardPos = 0;
+      char strAsChars[] = str.toCharArray();
+      char c, zero = strAsChars[0];
 
-      int boardPos = 0, numUnknown;
-      boolean countOfUnknown = false;
-      for (char c : str.toCharArray()) {
-         if (!countOfUnknown && c >= '0' && c <= '9') {
-            b.board[boardPos++] = (short) (c - '0');
-         } else if (countOfUnknown && c >= '0' && c <= '9') {
-            sb.append(c);
-         } else if (c == 'U') {
-            countOfUnknown = true;
-         } else if (c == 'X') {
-            numUnknown = Integer.parseInt(sb.toString());
-            Arrays.fill(b.board, boardPos, boardPos + numUnknown, (short) 0);
-            boardPos += numUnknown;
-            sb.setLength(0);
-            countOfUnknown = false;
-         } else
+      for (int i = 1; i < strAsChars.length; i++) {
+         c = strAsChars[i];
+         if (c == ignore)
             ;
+         else if (c >= '1' && c <= '9') {
+            b.board[boardPos++] = (short) (c - '0');
+         } else if (c == zero)
+            b.board[boardPos++] = '0';
       }
+   }
+   public static void fromSudokuString(Board b, String str) {
+      fromSudokuString(b, str, '\0');
    }
 
    private static void buildAcross(StringBuilder sb, String leftEdge, String rightEdge,
@@ -441,7 +563,7 @@ public class Board {
       sb.append("\n");
    }
 
-   public static void getPrintableChar(StringBuilder sb, short cell) {
+   private static void getPrintableChar(StringBuilder sb, short cell) {
       int num = cell & Board.MASK;
       sb.append(" ").append(num > 0 ? num : " ").append(" ");
    }

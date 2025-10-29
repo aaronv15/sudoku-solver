@@ -1,4 +1,15 @@
 sudoku_str:=
+sudoku_num:=
+
+ifneq ($(sudoku_str),)
+override sudoku_str:=--sudoku-str=$(sudoku_str)
+
+endif
+
+ifneq ($(sudoku_num),)
+override sudoku_num:=--sudoku-num=$(sudoku_num)
+
+endif
 
 dir_src:=src
 dir_build:=build
@@ -7,15 +18,17 @@ name_output:=SudokuSolver.jar
 name_main_class:=sudoku.Main
 
 ifeq ($(OS),Windows_NT)
-	JAVA:='C:\Program Files\Java\jdk-21\bin\java.exe'
-	JAVAC:='C:\Program Files\Java\jdk-21\bin\javac.exe'
-	JAR:='C:\Program Files\Java\jdk-21\bin\jar.exe'
-	SOURCES:=$(wildcard $(dir_src)/**/*.java)
+JAVA:='C:\Program Files\Java\jdk-21\bin\java.exe'
+JAVAC:='C:\Program Files\Java\jdk-21\bin\javac.exe'
+JAR:='C:\Program Files\Java\jdk-21\bin\jar.exe'
+SOURCES:=$(wildcard $(dir_src)/**/*.java)
+
 else
-	JAVA:=java
-	JAVAC:=javac
-	JAR:=jar
-	SOURCES:=$(shell find $(dir_src) -name "*.java")
+JAVA:=java
+JAVAC:=javac
+JAR:=jar
+SOURCES:=$(shell find $(dir_src) -name "*.java")
+
 endif
 
 CLASSES:=$(patsubst $(dir_src)/%.java,$(dir_build)/%.class,$(SOURCES))
@@ -45,7 +58,7 @@ rebuild:
 	$(MAKE)
 
 run: $(dir_build)
-	@$(JAVA) -jar $(dir_build)/$(name_output) $(sudoku_str)
+	@$(JAVA) -jar $(dir_build)/$(name_output) $(sudoku_str)$(sudoku_num)
 
 test: $(dir_build)
 	@echo "Nothing set up for test."
