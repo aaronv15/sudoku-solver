@@ -6,7 +6,7 @@ import java.nio.file.Path;
 
 public class Main {
    // VERSION
-   static final String VERSION = "0.0.2";
+   static final String VERSION = "0.0.3";
 
    private static String getSudokuStr(String args[]) {
       String allZeroes = ".".repeat(81);
@@ -33,13 +33,13 @@ public class Main {
       Board b = new Board();
 
       Board.fromSudokuString(b, getSudokuStr(args));
-      // System.out.println(b.toSudokuString(" ", false));
+      // System.out.println(b.toSudokuString(".", "", false));
       // System.out.print(b);
 
       Result result = b.solve();
 
       System.out.print(b);
       System.out.println(result);
-      if (!result.succeeded) System.out.println(b.toSudokuString(" ", false));
+      // if (!result.succeeded) System.out.println(b.toSudokuString(".", " ", false));
    }
 }

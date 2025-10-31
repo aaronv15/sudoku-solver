@@ -492,14 +492,15 @@ public class Board {
       System.out.println(sb.toString());
    }
 
-   private void addZeroes(StringBuilder sb, int count, String sep, boolean compress) {
+   private void addEmpty(
+       StringBuilder sb, int count, String empty, String sep, boolean compress) {
       if (count >= 3 && compress)
          sb.append(sep).append("U").append(count).append("X");
       else
-         sb.append((sep + "0").repeat(count));
+         sb.append((sep + empty).repeat(count));
    }
 
-   public String toSudokuString(String sep, boolean compress) {
+   public String toSudokuString(String empty, String sep, boolean compress) {
       StringBuilder sb = new StringBuilder();
 
       int num;
@@ -508,7 +509,7 @@ public class Board {
          num = c & Board.MASK;
          if (num > 0) {
             if (zeroes > 0) {
-               addZeroes(sb, zeroes, sep, compress);
+               addEmpty(sb, zeroes, empty, sep, compress);
                zeroes = 0;
             }
             sb.append(sep).append(num);
@@ -516,35 +517,68 @@ public class Board {
             zeroes += 1;
          }
       }
-      if (zeroes > 0) addZeroes(sb, zeroes, sep, compress);
+      if (zeroes > 0) addEmpty(sb, zeroes, empty, sep, compress);
 
       sb.delete(0, sep.length());
       return sb.toString();
    }
 
-   public String toSudokuString(boolean compress) {
-      return toSudokuString("", compress);
-   }
-
    public String toSudokuString() {
-      return toSudokuString("", true);
+      return toSudokuString("0", "", true);
    }
 
-   public static void fromSudokuString(Board b, String str, char ignore) {
-      int boardPos = 0;
-      char strAsChars[] = str.toCharArray();
-      char c, zero = strAsChars[0];
+   private static void fromSudokuStringCompressed(Board b, char str[]) {
+      int numEmpty, boardPos = 0;
+      char c, empty = str[1];
 
-      for (int i = 1; i < strAsChars.length; i++) {
-         c = strAsChars[i];
+      boolean readingNumEmpty = false;
+      StringBuilder sb = new StringBuilder();
+
+      for (int i = 2; i < str.length; i++) {
+         c = str[i];
+         if (!readingNumEmpty && c >= '1' && c <= '9') {
+            b.board[boardPos++] = (short) (c - '0');
+         } else if (!readingNumEmpty && c == empty) {
+            b.board[boardPos++] = 0;
+         } else if (readingNumEmpty && c >= '0' && c <= '9') {
+            sb.append(c);
+         } else if (c == 'U' || c == 'u') {
+            readingNumEmpty = true;
+         } else if (c == 'X' || c == 'x') {
+            numEmpty = Integer.parseInt(sb.toString());
+            readingNumEmpty = false;
+            sb.setLength(0);
+
+            Arrays.fill(b.board, boardPos, boardPos + numEmpty, (short) 0);
+            boardPos += numEmpty;
+         }
+      }
+   }
+
+   private static void fromSudokuStringFull(Board b, char str[], char ignore) {
+      int boardPos = 0;
+      char c, empty = str[0];
+
+      for (int i = 1; i < str.length; i++) {
+         c = str[i];
          if (c == ignore)
             ;
          else if (c >= '1' && c <= '9') {
             b.board[boardPos++] = (short) (c - '0');
-         } else if (c == zero)
-            b.board[boardPos++] = '0';
+         } else if (c == empty)
+            b.board[boardPos++] = 0;
       }
    }
+
+   public static void fromSudokuString(Board b, String str, char ignore) {
+      char arr[] = str.toCharArray();
+
+      if (arr[0] == 'u' || arr[0] == 'U')
+         fromSudokuStringCompressed(b, arr);
+      else
+         fromSudokuStringFull(b, arr, ignore);
+   }
+
    public static void fromSudokuString(Board b, String str) {
       fromSudokuString(b, str, '\0');
    }
